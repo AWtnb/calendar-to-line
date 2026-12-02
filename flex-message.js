@@ -1,9 +1,8 @@
 /**
  * Flex Messageの組み立て
- * カレンダーごとに1つのバブルを作り、カルーセルで並べる
+ * 1つのバブルの中に、カレンダーごとのセクションを縦に並べる
  */
 
-const MAX_BUBBLES = 12; // カルーセルの上限
 const FALLBACK_COLOR = "#06C755";
 
 /**
@@ -44,13 +43,13 @@ const buildEventRow = (ev, tz) => {
         size: "sm",
         color: "#888888",
         wrap: false,
-        flex: 4,
+        flex: 3,
       },
       {
         type: "box",
         layout: "vertical",
         spacing: "xs",
-        flex: 6,
+        flex: 7,
         contents: detail,
       },
     ],
@@ -58,40 +57,56 @@ const buildEventRow = (ev, tz) => {
 };
 
 /**
- * カレンダー1つ分のバブルを作る
+ * カレンダー1つ分のセクションを作る
+ * 見出しはカレンダー色の縦線とカレンダー名、その下に予定行を並べる
  */
-const buildBubble = (group, dateStr, tz) => ({
-  type: "bubble",
-  size: "kilo",
-  header: {
-    type: "box",
-    layout: "vertical",
-    backgroundColor: group.color || FALLBACK_COLOR,
-    paddingAll: "lg",
-    contents: [
-      {
-        type: "text",
-        text: dateStr + " の予定",
-        size: "xs",
-        color: "#ffffffcc",
-      },
-      {
-        type: "text",
-        text: group.calendarName,
-        size: "lg",
-        weight: "bold",
-        color: "#ffffff",
-        wrap: true,
-      },
-    ],
-  },
-  body: {
-    type: "box",
-    layout: "vertical",
-    spacing: "lg",
-    contents: group.events.map((ev) => buildEventRow(ev, tz)),
-  },
+const buildGroupSection = (group, tz) => ({
+  type: "box",
+  layout: "vertical",
+  spacing: "md",
+  contents: [
+    {
+      type: "box",
+      layout: "horizontal",
+      spacing: "sm",
+      contents: [
+        {
+          type: "box",
+          layout: "vertical",
+          width: "4px",
+          backgroundColor: group.color || FALLBACK_COLOR,
+          contents: [],
+        },
+        {
+          type: "text",
+          text: group.calendarName,
+          size: "md",
+          weight: "bold",
+          wrap: true,
+          flex: 1,
+        },
+      ],
+    },
+    ...group.events.map((ev) => buildEventRow(ev, tz)),
+  ],
 });
+
+/**
+ * バブル本体の中身を作る
+ * カレンダー間には区切り線を入れる
+ */
+const buildBodyContents = (groups, tz) => {
+  const contents = [];
+
+  for (const group of groups) {
+    if (0 < contents.length) {
+      contents.push({ type: "separator", margin: "lg" });
+    }
+    contents.push(buildGroupSection(group, tz));
+  }
+
+  return contents;
+};
 
 /**
  * 送信用のFlex Messageオブジェクトを作る
@@ -101,22 +116,33 @@ const buildFlexMessage = (groups, today) => {
   const dateStr = Utilities.formatDate(today, tz, "M/d (E)");
   const eventCount = groups.reduce((sum, g) => sum + g.events.length, 0);
 
-  if (MAX_BUBBLES < groups.length) {
-    console.warn(
-      "カレンダー数が上限を超えたため、先頭 " +
-        MAX_BUBBLES +
-        " 件のみ送信します",
-    );
-  }
-
   return {
     type: "flex",
     altText: dateStr + " の予定（" + eventCount + "件）",
     contents: {
-      type: "carousel",
-      contents: groups
-        .slice(0, MAX_BUBBLES)
-        .map((g) => buildBubble(g, dateStr, tz)),
+      type: "bubble",
+      size: "mega",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#0a95c2",
+        paddingAll: "lg",
+        contents: [
+          {
+            type: "text",
+            text: dateStr,
+            size: "lg",
+            weight: "bold",
+            color: "#ffffff",
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "lg",
+        contents: buildBodyContents(groups, tz),
+      },
     },
   };
 };
